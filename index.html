@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>UNIQLO / GU 比價</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --red: #E60012;
+    --dark: #1a1a1a;
+    --border: #e8e8e8;
+    --green: #2e7d32;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: #f2f2f7; color: var(--dark); min-height: 100dvh; padding-bottom: 100px; }
+
+  /* ── Header ── */
+  header { background: var(--red); color: white; padding: 14px 16px 12px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(230,0,18,.3); }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  header h1 { font-size: 1.05rem; font-weight: 700; }
+  .rate-bar { display: flex; gap: 10px; }
+  .rate-grp { display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,.2); border-radius: 8px; padding: 5px 10px; flex: 1; }
+  .rate-grp label { font-size: .72rem; color: rgba(255,255,255,.85); white-space: nowrap; }
+  .rate-grp input { background: transparent; border: none; color: white; font-size: .92rem; font-weight: 700; width: 60px; text-align: right; outline: none; }
+  .rate-grp span { font-size: .72rem; color: rgba(255,255,255,.75); }
+
+  /* ── Filter ── */
+  .filter-bar { display: flex; gap: 8px; padding: 12px 16px 0; }
+  .filter-btn { flex: 1; padding: 8px; border: none; border-radius: 10px; background: white; color: #888; font-size: .85rem; font-weight: 600; cursor: pointer; transition: all .15s; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .filter-btn.active { background: var(--red); color: white; }
+
+  /* ── Item cards ── */
+  .items-list { padding: 10px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .item-card { background: white; border-radius: var(--radius); padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); }
+  .item-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .item-name { font-size: .95rem; font-weight: 700; flex: 1; }
+  .item-code { font-size: .72rem; color: #aaa; font-family: monospace; }
+  .tag { padding: 2px 9px; border-radius: 10px; font-size: .7rem; font-weight: 700; }
+  .tag-uniqlo { background: var(--red); color: white; }
+  .tag-gu { background: var(--dark); color: white; }
+  .price-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .price-box { background: #f8f8f8; border-radius: 10px; padding: 8px; text-align: center; position: relative; }
+  .price-box.cheapest { background: #e8f5e9; }
+  .price-box .flag { font-size: 1.1rem; display: block; margin-bottom: 2px; }
+  .price-box .hkd { font-size: .88rem; font-weight: 700; }
+  .price-box.cheapest .hkd { color: var(--green); }
+  .price-box.priciest .hkd { color: #bbb; }
+  .price-box .orig { font-size: .68rem; color: #aaa; }
+  .price-box .na { color: #ccc; font-size: .8rem; }
+  .cheap-badge { position: absolute; top: -6px; right: -4px; background: var(--green); color: white; font-size: .6rem; font-weight: 700; padding: 1px 5px; border-radius: 6px; }
+  .saving-line { margin-top: 8px; text-align: right; font-size: .75rem; color: var(--green); font-weight: 600; }
+  .card-links { display: flex; gap: 6px; margin-top: 10px; }
+  .card-link { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 7px 4px; border-radius: 8px; border: 1px solid var(--border); background: #fafafa; text-decoration: none; color: #555; font-size: .75rem; font-weight: 600; }
+  .btn-del-card { background: none; border: none; color: #ccc; font-size: 1.1rem; cursor: pointer; padding: 2px 4px; }
+
+  .empty-msg { text-align: center; padding: 60px 20px; color: #bbb; }
+  .empty-msg .icon { font-size: 3rem; margin-bottom: 12px; }
+
+  /* ── FAB ── */
+  .fab { position: fixed; bottom: 28px; right: 20px; width: 60px; height: 60px; border-radius: 30px; background: var(--red); color: white; border: none; font-size: 1.8rem; cursor: pointer; box-shadow: 0 4px 20px rgba(230,0,18,.45); display: flex; align-items: center; justify-content: center; z-index: 200; transition: transform .15s; }
+  .fab:active { transform: scale(.93); }
+
+  /* ── Sheet ── */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 300; align-items: flex-end; }
+  .overlay.open { display: flex; }
+  .sheet { background: white; border-radius: 20px 20px 0 0; padding: 0 0 env(safe-area-inset-bottom,16px); width: 100%; max-height: 92dvh; overflow-y: auto; animation: slideUp .25s ease; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet-handle { width: 40px; height: 4px; background: #ddd; border-radius: 2px; margin: 12px auto 0; }
+  .sheet-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .sheet-title { font-size: 1rem; font-weight: 700; }
+  .btn-close { background: #f0f0f0; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: .9rem; }
+  .sheet-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Method tabs */
+  .method-tabs { display: flex; border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .method-tab { flex: 1; padding: 10px 6px; border: none; border-right: 1px solid var(--border); background: white; font-size: .82rem; font-weight: 600; color: #888; cursor: pointer; transition: all .15s; }
+  .method-tab:last-child { border-right: none; }
+  .method-tab.active { background: var(--red); color: white; }
+
+  .input-panel { display: none; flex-direction: column; gap: 12px; }
+  .input-panel.active { display: flex; }
+
+  /* Scan */
+  .scan-btn { width: 100%; padding: 14px; border-radius: 12px; border: 2px dashed var(--red); background: #fff5f5; color: var(--red); font-size: 1rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #scanner-container { border-radius: 12px; overflow: hidden; display: none; }
+  .scan-ok { background: #e8f5e9; border-radius: 10px; padding: 10px 14px; font-size: .85rem; color: var(--green); font-weight: 600; display: none; align-items: center; gap: 8px; }
+  .scan-ok.show { display: flex; }
+
+  /* Code lookup */
+  .code-row { display: flex; gap: 8px; }
+  .code-row input { flex: 1; }
+  .btn-search { padding: 13px 18px; background: var(--dark); color: white; border: none; border-radius: 12px; font-size: .95rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-search:disabled { opacity: .4; }
+
+  /* Fetch status */
+  .fetch-status { border-radius: 12px; overflow: hidden; }
+  .fetch-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: white; }
+  .fetch-row:last-child { border-bottom: none; }
+  .fetch-flag { font-size: 1.3rem; width: 28px; text-align: center; }
+  .fetch-info { flex: 1; }
+  .fetch-region { font-size: .8rem; color: #888; }
+  .fetch-price { font-size: 1rem; font-weight: 700; margin-top: 1px; }
+  .fetch-price.ok { color: var(--dark); }
+  .fetch-price.loading { color: #aaa; }
+  .fetch-price.error { color: #bbb; font-size: .85rem; font-weight: 400; }
+  .fetch-open { padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--border); background: white; font-size: .82rem; font-weight: 700; color: var(--dark); text-decoration: none; white-space: nowrap; }
+  .fetch-open:active { background: #f0f0f0; }
+
+  /* Shared form */
+  .form-label { font-size: .8rem; color: #888; margin-bottom: 5px; display: block; font-weight: 500; }
+  .form-input, .form-select { width: 100%; padding: 13px 14px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 1rem; color: var(--dark); background: white; -webkit-appearance: none; transition: border-color .15s; }
+  .form-input:focus, .form-select:focus { outline: none; border-color: var(--red); }
+  .price-inputs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .price-field label { font-size: .75rem; color: #888; margin-bottom: 4px; display: block; }
+  .price-field input { padding: 11px 10px; border: 1.5px solid var(--border); border-radius: 12px; font-size: .95rem; font-weight: 600; text-align: center; width: 100%; transition: border-color .15s; }
+  .price-field input:focus { outline: none; border-color: var(--red); }
+  .btn-submit { width: 100%; padding: 16px; background: var(--red); color: white; border: none; border-radius: 14px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+  .btn-submit:active { opacity: .85; }
+
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #ddd; border-top-color: #888; border-radius: 50%; animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top"><h1>🛍 UNIQLO / GU 比價</h1></div>
+  <div class="rate-bar">
+    <div class="rate-grp">
+      <label>100¥=</label>
+      <input type="number" id="rateJPY" value="5.20" step="0.01" inputmode="decimal" oninput="renderItems()">
+      <span>HKD</span>
+    </div>
+    <div class="rate-grp">
+      <label>1NT$=</label>
+      <input type="number" id="rateTWD" value="0.24" step="0.001" inputmode="decimal" oninput="renderItems()">
+      <span>HKD</span>
+    </div>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <button class="filter-btn active" onclick="setFilter('all',this)">全部</button>
+  <button class="filter-btn" onclick="setFilter('UNIQLO',this)">UNIQLO</button>
+  <button class="filter-btn" onclick="setFilter('GU',this)">GU</button>
+</div>
+
+<div class="items-list" id="itemsList"></div>
+<button class="fab" onclick="openSheet()">＋</button>
+
+<!-- Sheet -->
+<div class="overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">加入商品</span>
+      <button class="btn-close" onclick="closeSheet()">✕</button>
+    </div>
+    <div class="sheet-body">
+
+      <div class="method-tabs">
+        <button class="method-tab active" onclick="switchMethod('code',this)">🔢 產品編號</button>
+        <button class="method-tab" onclick="switchMethod('scan',this)">📷 掃條碼</button>
+        <button class="method-tab" onclick="switchMethod('manual',this)">✏️ 手動</button>
+      </div>
+
+      <!-- Panel: Product code -->
+      <div class="input-panel active" id="panel-code">
+        <div>
+          <label class="form-label">輸入產品編號（如：488088）</label>
+          <div class="code-row">
+            <input class="form-input" type="text" id="productCode" inputmode="numeric" placeholder="6位產品編號"
+              onkeydown="if(event.key==='Enter') lookupProduct()">
+            <button class="btn-search" id="btnSearch" onclick="lookupProduct()">搜尋</button>
+          </div>
+        </div>
+        <div id="fetchResults" style="display:none">
+          <div class="form-label" style="margin-bottom:8px">查詢結果 — 點「開啟」查看，再填入價格</div>
+          <div class="fetch-status" style="border:1.5px solid var(--border);border-radius:12px">
+            <div class="fetch-row" id="fr-hk">
+              <span class="fetch-flag">🇭🇰</span>
+              <div class="fetch-info">
+                <div class="fetch-region">香港</div>
+                <div class="fetch-price loading" id="fp-hk">—</div>
+              </div>
+              <a class="fetch-open" id="fo-hk" href="#" target="_blank">開啟</a>
+            </div>
+            <div class="fetch-row" id="fr-jp">
+              <span class="fetch-flag">🇯🇵</span>
+              <div class="fetch-info">
+                <div class="fetch-region">日本</div>
+                <div class="fetch-price loading" id="fp-jp">—</div>
+              </div>
+              <a class="fetch-open" id="fo-jp" href="#" target="_blank">開啟</a>
+            </div>
+            <div class="fetch-row" id="fr-tw">
+              <span class="fetch-flag">🇹🇼</span>
+              <div class="fetch-info">
+                <div class="fetch-region">台灣</div>
+                <div class="fetch-price loading" id="fp-tw">—</div>
+              </div>
+              <a class="fetch-open" id="fo-tw" href="#" target="_blank">開啟</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Scan -->
+      <div class="input-panel" id="panel-scan">
+        <button class="scan-btn" id="scanBtn" onclick="toggleScanner()">📷 點此開啟鏡頭掃描</button>
+        <div id="scanner-container"></div>
+        <div class="scan-ok" id="scanOk"><span>✓</span><span id="scanOkText"></span></div>
+      </div>
+
+      <!-- Panel: Manual (empty, just uses shared fields below) -->
+      <div class="input-panel" id="panel-manual">
+        <div style="font-size:.85rem;color:#aaa;text-align:center;padding:4px 0">直接填寫下方資料即可</div>
+      </div>
+
+      <!-- Shared fields -->
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div>
+          <label class="form-label">商品名稱</label>
+          <input class="form-input" type="text" id="itemName" placeholder="例：AIRism T恤 (M)">
+        </div>
+        <div>
+          <label class="form-label">品牌</label>
+          <select class="form-select" id="itemBrand">
+            <option value="UNIQLO">UNIQLO</option>
+            <option value="GU">GU</option>
+          </select>
+        </div>
+        <div>
+          <div class="form-label">各地原價（留空跳過）</div>
+          <div class="price-inputs">
+            <div class="price-field"><label>🇭🇰 HKD</label><input type="number" id="priceHK" inputmode="decimal" placeholder="0"></div>
+            <div class="price-field"><label>🇯🇵 JPY</label><input type="number" id="priceJP" inputmode="decimal" placeholder="0"></div>
+            <div class="price-field"><label>🇹🇼 TWD</label><input type="number" id="priceTW" inputmode="decimal" placeholder="0"></div>
+          </div>
+        </div>
+        <button class="btn-submit" onclick="addItem()">加入比較</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem('priceItems_v3') || '[]');
+let currentFilter = 'all';
+let scanner = null;
+let scannerActive = false;
+let currentCode = null;
+
+function save() { localStorage.setItem('priceItems_v3', JSON.stringify(items)); }
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderItems();
+}
+
+function getRate() {
+  return {
+    jpyRate: parseFloat(document.getElementById('rateJPY').value) / 100 || 0.052,
+    twdRate: parseFloat(document.getElementById('rateTWD').value) || 0.24,
+  };
+}
+function toHKD(val, cur) {
+  if (!val || isNaN(val)) return null;
+  const { jpyRate, twdRate } = getRate();
+  return cur === 'HKD' ? val : cur === 'JPY' ? val * jpyRate : val * twdRate;
+}
+function fmt(n) { return n === null ? null : 'HK$' + n.toFixed(1); }
+
+function openSheet() { document.getElementById('overlay').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeSheet() { document.getElementById('overlay').classList.remove('open'); document.body.style.overflow = ''; stopScanner(); }
+function handleOverlayClick(e) { if (e.target === document.getElementById('overlay')) closeSheet(); }
+
+function switchMethod(m, el) {
+  document.querySelectorAll('.method-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.input-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + m).classList.add('active');
+  if (m !== 'scan') stopScanner();
+}
+
+// ── Product code lookup ──
+function getUrls(code, brand) {
+  const b = brand === 'GU' ? 'gu-global' : 'uniqlo';
+  return {
+    hk: `https://www.${b}.com/hk/zh_HK/product-detail.html?productCode=${code}`,
+    jp: `https://www.${b}.com/jp/ja/products/E${code}-000/00`,
+    tw: `https://www.${b}.com/tw/zh_TW/product-detail.html?productCode=${code}`,
+  };
+}
+
+function getApiUrls(code, brand) {
+  const b = brand === 'GU' ? 'gu-global' : 'uniqlo';
+  return {
+    hk: `https://www.${b}.com/hk/api/commerce/v5/zh_HK/products?productCodes=${code}&httpFailure=true`,
+    jp: `https://www.${b}.com/jp/api/commerce/v5/ja/products?productCodes=${code}&httpFailure=true`,
+    tw: `https://www.${b}.com/tw/api/commerce/v5/zh_TW/products?productCodes=${code}&httpFailure=true`,
+  };
+}
+
+async function fetchPrice(apiUrl) {
+  const res = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const item = data?.result?.items?.[0];
+  if (!item) throw new Error('no item');
+  return {
+    name: item.name || item.displayCode,
+    price: item.prices?.base?.value ?? item.prices?.promo?.value ?? null,
+    currency: item.prices?.base?.currency || null,
+  };
+}
+
+async function lookupProduct() {
+  const code = document.getElementById('productCode').value.trim();
+  if (!code) return;
+  const brand = document.getElementById('itemBrand').value;
+
+  currentCode = code;
+  const urls = getUrls(code, brand);
+  const apiUrls = getApiUrls(code, brand);
+
+  // Show results panel with loading state
+  document.getElementById('fetchResults').style.display = 'block';
+  document.getElementById('btnSearch').disabled = true;
+
+  // Set product page links
+  document.getElementById('fo-hk').href = urls.hk;
+  document.getElementById('fo-jp').href = urls.jp;
+  document.getElementById('fo-tw').href = urls.tw;
+
+  // Show spinner in all 3
+  ['hk','jp','tw'].forEach(r => {
+    const el = document.getElementById('fp-' + r);
+    el.className = 'fetch-price loading';
+    el.innerHTML = '<span class="spinner"></span>';
+  });
+
+  // Fetch all 3 in parallel
+  const regions = [
+    { id: 'hk', apiUrl: apiUrls.hk, cur: brand === 'UNIQLO' ? 'HKD' : 'HKD', priceField: 'priceHK' },
+    { id: 'jp', apiUrl: apiUrls.jp, cur: 'JPY', priceField: 'priceJP' },
+    { id: 'tw', apiUrl: apiUrls.tw, cur: 'TWD', priceField: 'priceTW' },
+  ];
+
+  let gotName = false;
+
+  await Promise.allSettled(regions.map(async ({ id, apiUrl, priceField }) => {
+    const el = document.getElementById('fp-' + id);
+    try {
+      const result = await fetchPrice(apiUrl);
+      if (result.price) {
+        const sym = id === 'jp' ? '¥' : id === 'tw' ? 'NT$' : 'HK$';
+        el.className = 'fetch-price ok';
+        el.textContent = `${sym}${result.price.toLocaleString()}`;
+        document.getElementById(priceField).value = result.price;
+        if (!gotName && result.name) {
+          document.getElementById('itemName').value = result.name;
+          gotName = true;
+        }
+      } else {
+        throw new Error('no price');
+      }
+    } catch {
+      el.className = 'fetch-price error';
+      el.textContent = '無法自動獲取 — 請點「開啟」手動查看';
+    }
+  }));
+
+  document.getElementById('btnSearch').disabled = false;
+}
+
+// ── Scanner ──
+async function toggleScanner() {
+  if (scannerActive) { stopScanner(); return; }
+  const container = document.getElementById('scanner-container');
+  container.style.display = 'block';
+  document.getElementById('scanBtn').textContent = '⏹ 停止掃描';
+  scanner = new Html5Qrcode('scanner-container');
+  try {
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 260, height: 100 }, formatsToSupport: [
+        Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.UPC_A,
+      ]},
+      code => onScan(code), () => {}
+    );
+    scannerActive = true;
+  } catch {
+    container.style.display = 'none';
+    document.getElementById('scanBtn').textContent = '📷 點此開啟鏡頭掃描';
+    alert('無法開啟鏡頭，請確認已授權相機權限');
+  }
+}
+
+function stopScanner() {
+  if (scanner && scannerActive) { scanner.stop().catch(() => {}); scannerActive = false; }
+  const c = document.getElementById('scanner-container');
+  c.style.display = 'none'; c.innerHTML = '';
+  scanner = null;
+  document.getElementById('scanBtn').textContent = '📷 點此開啟鏡頭掃描';
+}
+
+function onScan(code) {
+  stopScanner();
+  currentCode = code;
+  if (!document.getElementById('itemName').value) document.getElementById('itemName').value = code;
+  const el = document.getElementById('scanOk');
+  document.getElementById('scanOkText').textContent = `已掃描：${code}`;
+  el.classList.add('show');
+  document.getElementById('priceHK').focus();
+}
+
+// ── Add item ──
+function addItem() {
+  const name = document.getElementById('itemName').value.trim();
+  if (!name) { alert('請輸入商品名稱'); return; }
+  const brand = document.getElementById('itemBrand').value;
+  const hk = parseFloat(document.getElementById('priceHK').value) || null;
+  const jp = parseFloat(document.getElementById('priceJP').value) || null;
+  const tw = parseFloat(document.getElementById('priceTW').value) || null;
+  if (!hk && !jp && !tw) { alert('請至少輸入一個地區的價格'); return; }
+  items.unshift({ id: Date.now(), name, brand, hk, jp, tw, code: currentCode });
+  save(); renderItems(); closeSheet();
+  // Reset
+  ['itemName','productCode','priceHK','priceJP','priceTW'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('scanOk').classList.remove('show');
+  document.getElementById('fetchResults').style.display = 'none';
+  currentCode = null;
+}
+
+function deleteItem(id) {
+  if (!confirm('確定刪除？')) return;
+  items = items.filter(i => i.id !== id);
+  save(); renderItems();
+}
+
+// ── Render ──
+function renderItems() {
+  const list = document.getElementById('itemsList');
+  const filtered = currentFilter === 'all' ? items : items.filter(i => i.brand === currentFilter);
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-msg"><div class="icon">🛒</div><p>尚未加入商品<br>點右下角 ＋ 開始</p></div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(item => {
+    const hkHKD = toHKD(item.hk, 'HKD');
+    const jpHKD = toHKD(item.jp, 'JPY');
+    const twHKD = toHKD(item.tw, 'TWD');
+    const vals = [hkHKD, jpHKD, twHKD].filter(v => v !== null);
+    const minVal = vals.length ? Math.min(...vals) : null;
+    const maxVal = vals.length ? Math.max(...vals) : null;
+    const multi = vals.length > 1;
+
+    function box(flag, hkd, orig, cur) {
+      if (hkd === null) return `<div class="price-box"><span class="flag">${flag}</span><span class="na">—</span></div>`;
+      const cheap = multi && hkd === minVal;
+      const pricey = multi && hkd === maxVal && minVal !== maxVal;
+      const origStr = cur === 'HKD' ? '' : `<div class="orig">${cur==='JPY'?'¥':'NT$'}${orig.toLocaleString()}</div>`;
+      return `<div class="price-box ${cheap?'cheapest':pricey?'priciest':''}">${cheap?'<span class="cheap-badge">最平</span>':''}<span class="flag">${flag}</span><div class="hkd">${fmt(hkd)}</div>${origStr}</div>`;
+    }
+
+    let saving = '';
+    if (hkHKD && minVal && minVal < hkHKD) {
+      const pct = ((hkHKD - minVal) / hkHKD * 100).toFixed(0);
+      const where = jpHKD === minVal ? '日本' : '台灣';
+      saving = `<div class="saving-line">比香港慳 HK$${(hkHKD-minVal).toFixed(1)}（${pct}%）買 ${where}</div>`;
+    }
+
+    let links = '';
+    if (item.code) {
+      const u = getUrls(item.code, item.brand);
+      links = `<div class="card-links">
+        <a class="card-link" href="${u.hk}" target="_blank">🇭🇰 HK</a>
+        <a class="card-link" href="${u.jp}" target="_blank">🇯🇵 JP</a>
+        <a class="card-link" href="${u.tw}" target="_blank">🇹🇼 TW</a>
+      </div>`;
+    }
+
+    return `<div class="item-card">
+      <div class="item-card-header">
+        <span class="item-name">${item.name}</span>
+        ${item.code ? `<span class="item-code">#${item.code}</span>` : ''}
+        <span class="tag tag-${item.brand.toLowerCase()}">${item.brand}</span>
+        <button class="btn-del-card" onclick="deleteItem(${item.id})">✕</button>
+      </div>
+      <div class="price-row">
+        ${box('🇭🇰', hkHKD, item.hk, 'HKD')}
+        ${box('🇯🇵', jpHKD, item.jp, 'JPY')}
+        ${box('🇹🇼', twHKD, item.tw, 'TWD')}
+      </div>
+      ${saving}${links}
+    </div>`;
+  }).join('');
+}
+
+renderItems();
+</script>
+</body>
+</html>
